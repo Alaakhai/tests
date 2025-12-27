@@ -1,9 +1,13 @@
 FROM php:8.2-fpm
 
-# تثبيت المتطلبات
+# System dependencies (مهم: libsqlite3-dev)
 RUN apt-get update && apt-get install -y \
-    git curl zip unzip libzip-dev \
-    libpng-dev libonig-dev libxml2-dev \
+    git curl zip unzip \
+    libzip-dev \
+    libpng-dev \
+    libonig-dev \
+    libxml2-dev \
+    libsqlite3-dev \
     sqlite3 \
     && docker-php-ext-install \
         pdo_mysql \
@@ -15,24 +19,23 @@ RUN apt-get update && apt-get install -y \
         gd \
         zip
 
-# تثبيت Composer
+# Composer
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
-# مجلد العمل
 WORKDIR /var/www
 
-# نسخ المشروع
+# Copy project
 COPY . .
 
-# تثبيت الحزم بدون سكربتات
+# Install dependencies
 RUN composer install --no-dev --optimize-autoloader --no-scripts
 
-# صلاحيات Laravel
+# Laravel permissions + sqlite file
 RUN mkdir -p storage bootstrap/cache database \
     && touch database/database.sqlite \
     && chmod -R 777 storage bootstrap/cache database
 
-# تشغيل Laravel (الأوامر الصحيحة داخل shell)
+# Start app (Render-compatible)
 CMD sh -c "php artisan migrate --force || true && \
 php artisan config:clear && \
 php artisan cache:clear && \
