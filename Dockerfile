@@ -1,11 +1,13 @@
 FROM php:8.2-fpm
 
-# Install system dependencies + PHP zip extension
+# تثبيت المتطلبات
 RUN apt-get update && apt-get install -y \
     git curl zip unzip libzip-dev \
     libpng-dev libonig-dev libxml2-dev \
+    sqlite3 \
     && docker-php-ext-install \
         pdo_mysql \
+        pdo_sqlite \
         mbstring \
         exif \
         pcntl \
@@ -13,19 +15,29 @@ RUN apt-get update && apt-get install -y \
         gd \
         zip
 
-# Install Composer
+# تثبيت Composer
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
-# Set working directory
+# مجلد العمل
 WORKDIR /var/www
 
-# Copy project files
+# نسخ المشروع
 COPY . .
 
-# Install PHP dependencies WITHOUT running any artisan scripts
+# تثبيت الحزم بدون سكربتات
 RUN composer install --no-dev --optimize-autoloader --no-scripts
 
-# Run Laravel (no key:generate, no config clear)
-CMD php artisan serve --host=0.0.0.0 --port=10000
+# صلاحيات Laravel
+RUN mkdir -p storage bootstrap/cache database \
+    && touch database/database.sqlite \
+    && chmod -R 777 storage bootstrap/cache database
+
+# تشغيل Laravel (الأوامر الصحيحة داخل shell)
+CMD sh -c "php artisan migrate --force || true && \
+php artisan config:clear && \
+php artisan cache:clear && \
+php artisan route:clear && \
+php artisan view:clear && \
+php -S 0.0.0.0:${PORT} -t public"
 
 EXPOSE 10000
